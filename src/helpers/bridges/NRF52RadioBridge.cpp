@@ -190,7 +190,6 @@ void NRF52RadioBridge::begin() {
         return;
       }
     }
-    NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
     _hfxo_started = true;
   }
 
@@ -328,6 +327,21 @@ void NRF52RadioBridge::serviceTx() {
 
 void NRF52RadioBridge::loop() {
   if (!_initialized) return;
+
+  // Without the SoftDevice nothing counts HFXO requests, so others can stop it while we use it
+  // (e.g. TinyUSB on USB unplug). The radio doesn't work without it: start it again, and retune.
+  if (!isHfxoRunning() && startHfxo()) {
+    BRIDGE_DEBUG_PRINTLN("HFXO was stopped, restarted it\n");
+    _hfxo_started = true;
+    NVIC_DisableIRQ(RADIO_IRQn);
+    configureRadio();
+    startRx();
+    NVIC_EnableIRQ(RADIO_IRQn);
+    if (_tx_in_flight) { // drop the frame being sent
+      _tx_in_flight = false;
+      _tx_tail = (_tx_tail + 1) % TX_SLOTS;
+    }
+  }
 
   // drain received frames (ISR is the producer, we only advance the tail)
   while (_rx_tail != _rx_head) {

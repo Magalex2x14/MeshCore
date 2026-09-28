@@ -98,6 +98,8 @@ private:
 
   static bool isHfxoRunning();
   void configureRadio();
+  static bool isHfxoRunning();
+  static bool startHfxo();
   void startRx();
   bool isChannelClear();
   void transmitFrame(RadioFrame *frame);
