@@ -131,7 +131,7 @@ static void configureRadio() {
   NRF_RADIO->DATAWHITEIV = NRF52_WIRELESS_WHITENING_IV;
 
   NRF_RADIO->CRCCNF = (RADIO_CRCCNF_LEN_Two << RADIO_CRCCNF_LEN_Pos) |
-                      (RADIO_CRCCNF_SKIPADDR_Include << RADIO_CRCCNF_SKIPADDR_Pos);
+                      (RADIO_CRCCNF_SKIPADDR_Skip << RADIO_CRCCNF_SKIPADDR_Pos);
   NRF_RADIO->CRCINIT = 0xFFFF;
   NRF_RADIO->CRCPOLY = 0x11021;
 
@@ -466,12 +466,13 @@ bool NRF52WirelessRadio::handleCommand(const char* command, char* reply) {
     return true;
   }
   if (memcmp(command, "set bridge.channel ", 19) == 0) {
-    int ch = atoi(&command[19]);
-    if (ch > 0 && ch <= NUM_CHANNELS) {
+    char* end;
+    long ch = strtol(&command[19], &end, 10);
+    if (end != &command[19] && !*end && ch > 0 && ch <= NUM_CHANNELS) {
       channel = ch;
       if (prefs_store) {
         char tmp[4];
-        sprintf(tmp, "%d", ch);
+        sprintf(tmp, "%ld", ch);
         prefs_store->setByKey("br_ch", tmp);
       }
       applyChannel();

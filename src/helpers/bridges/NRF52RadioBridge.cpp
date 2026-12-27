@@ -162,9 +162,22 @@ void NRF52RadioBridge::onRadioIrq() {
 }
 
 bool NRF52RadioBridge::isHfxoRunning() {
-  const uint32_t mask = CLOCK_HFCLKSTAT_SRC_Msk | CLOCK_HFCLKSTAT_STATE_Msk;
-  return (NRF_CLOCK->HFCLKSTAT & mask) ==
+  return (NRF_CLOCK->HFCLKSTAT & (CLOCK_HFCLKSTAT_SRC_Msk | CLOCK_HFCLKSTAT_STATE_Msk)) ==
          ((CLOCK_HFCLKSTAT_SRC_Xtal << CLOCK_HFCLKSTAT_SRC_Pos) | CLOCK_HFCLKSTAT_STATE_Msk);
+}
+
+bool NRF52RadioBridge::startHfxo() {
+  NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
+  NRF_CLOCK->TASKS_HFCLKSTART = 1;
+  uint32_t start = millis();
+  while (!NRF_CLOCK->EVENTS_HFCLKSTARTED) {
+    if (millis() - start > 10) {
+      NRF_CLOCK->TASKS_HFCLKSTOP = 1;
+      return false;
+    }
+  }
+  NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
+  return true;
 }
 
 void NRF52RadioBridge::begin() {
@@ -180,15 +193,9 @@ void NRF52RadioBridge::begin() {
 
   // RADIO requires the external high frequency crystal
   if (!isHfxoRunning()) {
-    NRF_CLOCK->EVENTS_HFCLKSTARTED = 0;
-    NRF_CLOCK->TASKS_HFCLKSTART = 1;
-    uint32_t start = millis();
-    while (!NRF_CLOCK->EVENTS_HFCLKSTARTED) {
-      if (millis() - start > 10) {
-        BRIDGE_DEBUG_PRINTLN("HFXO failed to start\n");
-        NRF_CLOCK->TASKS_HFCLKSTOP = 1;
-        return;
-      }
+    if (!startHfxo()) {
+      BRIDGE_DEBUG_PRINTLN("HFXO failed to start\n");
+      return;
     }
     _hfxo_started = true;
   }
@@ -234,12 +241,19 @@ void NRF52RadioBridge::end() {
   NVIC_ClearPendingIRQ(RADIO_IRQn);
 
   if (_hfxo_started) {
-    bool usb_powered = false;
 #if defined(POWER_USBREGSTATUS_VBUSDETECT_Msk)
-    // USB shares the HFXO and stops it by itself when unplugged
-    usb_powered = (NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk) != 0;
+    if (!(NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk))
 #endif
-    if (!usb_powered) NRF_CLOCK->TASKS_HFCLKSTOP = 1;
+    {
+      NRF_CLOCK->TASKS_HFCLKSTOP = 1;
+      // HFCLKSTAT only switches back to HFINT a little later: wait for it, otherwise a begin() right
+      // after (restartBridge) still sees the HFXO running, doesn't start it again and the radio ends
+      // up without it (no TX/RX until reboot)
+      uint32_t start = micros();
+      while ((NRF_CLOCK->HFCLKSTAT & CLOCK_HFCLKSTAT_SRC_Msk) == (CLOCK_HFCLKSTAT_SRC_Xtal << CLOCK_HFCLKSTAT_SRC_Pos) &&
+             (micros() - start) < 1000) {
+      }
+    }
     _hfxo_started = false;
   }
 
@@ -330,7 +344,8 @@ void NRF52RadioBridge::loop() {
 
   // Without the SoftDevice nothing counts HFXO requests, so others can stop it while we use it
   // (e.g. TinyUSB on USB unplug). The radio doesn't work without it: start it again, and retune.
-  if (!isHfxoRunning() && startHfxo()) {
+  if (!isHfxoRunning()) {
+    if (!startHfxo()) return;
     BRIDGE_DEBUG_PRINTLN("HFXO was stopped, restarted it\n");
     _hfxo_started = true;
     NVIC_DisableIRQ(RADIO_IRQn);
@@ -347,14 +362,6 @@ void NRF52RadioBridge::loop() {
   while (_rx_tail != _rx_head) {
     processRxFrame(&_rx_frames[_rx_tail]);
     _rx_tail = (_rx_tail + 1) % RX_SLOTS;
-  }
-
-  // The USB stack stops the HFXO when the cable is unplugged, without checking for other users
-  if (!isHfxoRunning()) {
-    BRIDGE_DEBUG_PRINTLN("HFXO stopped, restarting\n");
-    end();
-    begin();
-    if (!_initialized) return;
   }
 
   serviceTx();

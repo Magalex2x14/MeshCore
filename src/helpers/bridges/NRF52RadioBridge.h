@@ -96,7 +96,6 @@ private:
   /** Maps bridge channel 1-NUM_CHANNELS to NRF_RADIO->FREQUENCY (MHz offset from 2400) */
   static uint8_t channelToFrequency(uint8_t channel);
 
-  static bool isHfxoRunning();
   void configureRadio();
   static bool isHfxoRunning();
   static bool startHfxo();
@@ -154,7 +153,7 @@ public:
   /**
    * Main loop handler
    * Processes received frames and transmits queued frames (with listen-before-talk)
-   * Restarts the bridge if the HFXO was stopped by someone else
+   * Retunes the radio if the HFXO was stopped by someone else
    */
   void loop() override;
 
