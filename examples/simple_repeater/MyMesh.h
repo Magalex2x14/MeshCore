@@ -67,8 +67,8 @@ struct RepeaterStats {
 // Size of the 'temp' packet buffer used for CLI replies in onPeerDataRecv(),
 // and the resulting usable length after the 5-byte header. Any code that
 // formats a CLI reply must not write past CLI_REPLY_MAX_LEN bytes.
-#define CLI_REPLY_BUF_SIZE   166
-#define CLI_REPLY_MAX_LEN    (CLI_REPLY_BUF_SIZE - 5)
+#define CLI_REPLY_BUF_SIZE   169
+#define CLI_REPLY_MAX_LEN    (CLI_REPLY_BUF_SIZE - 8)
 
 struct BlacklistEntry {
   uint8_t len;                          // 0 = empty slot
