@@ -43,6 +43,9 @@
   #define TXT_ACK_DELAY 200
 #endif
 
+#define PATH_BLACKLIST_FILE  "/path_bl"
+#define CHAN_BLACKLIST_FILE   "/chan_bl"
+
 #ifndef SENSOR_READ_INTERVAL_SECS
   #define SENSOR_READ_INTERVAL_SECS  60
 #endif
@@ -1192,7 +1195,7 @@ void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, 
       }
 
       // 5-byte datagram header + 3-byte reflected CLI prefix + 160-byte reply text + NUL
-      uint8_t temp[169];
+      uint8_t temp[CLI_REPLY_BUF_SIZE];
       char *command = (char *)&data[5];
       char *reply = (char *)&temp[5];
       if (is_retry) {
