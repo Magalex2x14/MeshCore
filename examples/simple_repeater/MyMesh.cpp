@@ -342,7 +342,7 @@ int MyMesh::handleRequest(ClientInfo *sender, uint32_t sender_timestamp, uint8_t
       stats.err_events |= ERR_EVENT_WATCHDOG_RESET;
     }
 #endif
-    stats.last_snr = (int16_t)(radio_driver.getLastSNR() * 4);
+    stats.last_snr = (int16_t)(last_snr * 4);
     stats.n_direct_dups = std::min<uint32_t>(((SimpleMeshTables *)getTables())->getNumDirectDups(), 0xFFFF);
     stats.n_flood_dups = std::min<uint32_t>(((SimpleMeshTables *)getTables())->getNumFloodDups(), 0xFFFF);
     stats.total_rx_air_time_secs = getReceiveAirTime() / 1000;
